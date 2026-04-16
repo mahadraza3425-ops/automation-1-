@@ -8,148 +8,232 @@ SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "304bdbfb9925e975613e6f9ca94eb54cfe1
 # ---------------------------------------------------------------------------
 # Search behaviour
 # ---------------------------------------------------------------------------
-RESULTS_PER_PAGE   = 20   # Fixed by SerpAPI Google Maps engine
-MAX_PAGES_PER_QUERY = 5   # 5 pages × 20 = up to 100 results per query variant
-REQUEST_DELAY_SEC  = 1.5  # Seconds to wait between API calls
-MAX_QUERY_VARIANTS = 8    # Cap on generated query variants
+RESULTS_PER_PAGE    = 20   # Fixed by SerpAPI Google Maps engine
+MAX_PAGES_PER_QUERY = 5    # 5 pages × 20 = up to 100 results per variant
+REQUEST_DELAY_SEC   = 1.5  # Seconds between API calls
+MAX_QUERY_VARIANTS  = 8    # Cap on generated query variants
+MAX_ENRICH          = 50   # Max companies to enrich with contact info
 
 OUTPUT_DIR = "output"
 
 # ---------------------------------------------------------------------------
-# City coordinates lookup (lat, lng) for the Google Maps `ll` parameter
-# Format: "@{lat},{lng},{zoom}z"
+# US city coordinates lookup (lat, lng)
 # ---------------------------------------------------------------------------
 CITY_COORDS = {
-    # Canarias
-    "tenerife":                    (28.2916, -16.6291),
-    "santa cruz de tenerife":      (28.4636, -16.2518),
-    "las palmas de gran canaria":  (28.1235, -15.4363),
-    "gran canaria":                (27.9202, -15.5474),
-    "lanzarote":                   (29.0469, -13.5899),
-    "fuerteventura":               (28.3587, -14.0537),
-    "la palma":                    (28.6835, -17.7642),
-    "la gomera":                   (28.0916, -17.1097),
-    "el hierro":                   (27.7406, -18.0310),
-    # Andalucía
-    "sevilla":                     (37.3891, -5.9845),
-    "malaga":                      (36.7196, -4.4200),
-    "málaga":                      (36.7196, -4.4200),
-    "granada":                     (37.1773, -3.5986),
-    "cordoba":                     (37.8882, -4.7794),
-    "córdoba":                     (37.8882, -4.7794),
-    "cadiz":                       (36.5271, -6.2886),
-    "cádiz":                       (36.5271, -6.2886),
-    "almeria":                     (36.8340, -2.4637),
-    "almería":                     (36.8340, -2.4637),
-    "huelva":                      (37.2614, -6.9447),
-    "jaen":                        (37.7796, -3.7849),
-    "jaén":                        (37.7796, -3.7849),
-    # Madrid
-    "madrid":                      (40.4168, -3.7038),
-    # Cataluña
-    "barcelona":                   (41.3851, 2.1734),
-    "girona":                      (41.9794, 2.8214),
-    "tarragona":                   (41.1172, 1.2546),
-    "lleida":                      (41.6148, 0.6270),
-    # Comunidad Valenciana
-    "valencia":                    (39.4699, -0.3763),
-    "alicante":                    (38.3452, -0.4815),
-    "castellon":                   (39.9864, -0.0513),
-    "castellón":                   (39.9864, -0.0513),
-    # País Vasco
-    "bilbao":                      (43.2630, -2.9350),
-    "san sebastian":               (43.3183, -1.9812),
-    "donostia":                    (43.3183, -1.9812),
-    "vitoria":                     (42.8469, -2.6726),
-    "gasteiz":                     (42.8469, -2.6726),
-    # Galicia
-    "santiago de compostela":      (42.8782, -8.5448),
-    "vigo":                        (42.2406, -8.7207),
-    "coruña":                      (43.3623, -8.4115),
-    "a coruña":                    (43.3623, -8.4115),
-    "pontevedra":                  (42.4340, -8.6477),
-    "ourense":                     (42.3362, -7.8640),
-    "lugo":                        (43.0097, -7.5568),
-    # Castilla y León
-    "valladolid":                  (41.6523, -4.7245),
-    "salamanca":                   (40.9701, -5.6635),
-    "burgos":                      (42.3440, -3.6970),
-    "leon":                        (42.5987, -5.5671),
-    "león":                        (42.5987, -5.5671),
-    "zamora":                      (41.5036, -5.7440),
-    "segovia":                     (40.9429, -4.1088),
-    "avila":                       (40.6566, -4.6814),
-    "ávila":                       (40.6566, -4.6814),
-    "palencia":                    (42.0096, -4.5288),
-    "soria":                       (41.7640, -2.4651),
-    # Aragón
-    "zaragoza":                    (41.6488, -0.8891),
-    "huesca":                      (42.1401, -0.4089),
-    "teruel":                      (40.3456, -1.1065),
-    # Murcia
-    "murcia":                      (37.9922, -1.1307),
-    "cartagena":                   (37.6065, -0.9865),
-    # Baleares
-    "palma":                       (39.5696, 2.6502),
-    "palma de mallorca":           (39.5696, 2.6502),
-    "mallorca":                    (39.6953, 3.0176),
-    "ibiza":                       (38.9067, 1.4206),
-    "menorca":                     (39.9497, 4.1104),
-    # Asturias / Cantabria / Navarra / La Rioja
-    "oviedo":                      (43.3614, -5.8496),
-    "gijon":                       (43.5322, -5.6611),
-    "gijón":                       (43.5322, -5.6611),
-    "santander":                   (43.4623, -3.8099),
-    "pamplona":                    (42.8125, -1.6458),
-    "logrono":                     (42.4650, -2.4456),
-    "logroño":                     (42.4650, -2.4456),
-    # Extremadura
-    "badajoz":                     (38.8794, -6.9706),
-    "caceres":                     (39.4753, -6.3723),
-    "cáceres":                     (39.4753, -6.3723),
-    # Castilla-La Mancha
-    "toledo":                      (39.8628, -4.0273),
-    "albacete":                    (38.9943, -1.8585),
-    "ciudad real":                 (38.9848, -3.9274),
-    "cuenca":                      (40.0704, -2.1374),
-    "guadalajara":                 (40.6326, -3.1670),
+    # Alabama
+    "birmingham":        (33.5186,  -86.8104),
+    "montgomery":        (32.3668,  -86.2999),
+    "huntsville":        (34.7304,  -86.5861),
+    # Alaska
+    "anchorage":         (61.2181, -149.9003),
+    # Arizona
+    "phoenix":           (33.4484, -112.0740),
+    "tucson":            (32.2226, -110.9747),
+    "scottsdale":        (33.4942, -111.9261),
+    "mesa":              (33.4152, -111.8315),
+    "chandler":          (33.3062, -111.8413),
+    "tempe":             (33.4255, -111.9400),
+    # Arkansas
+    "little rock":       (34.7465,  -92.2896),
+    # California
+    "los angeles":       (34.0522, -118.2437),
+    "san diego":         (32.7157, -117.1611),
+    "san francisco":     (37.7749, -122.4194),
+    "san jose":          (37.3382, -121.8863),
+    "fresno":            (36.7378, -119.7871),
+    "sacramento":        (38.5816, -121.4944),
+    "long beach":        (33.7701, -118.1937),
+    "oakland":           (37.8044, -122.2712),
+    "bakersfield":       (35.3733, -119.0187),
+    "anaheim":           (33.8366, -117.9143),
+    "riverside":         (33.9806, -117.3755),
+    "irvine":            (33.6846, -117.8265),
+    # Colorado
+    "denver":            (39.7392, -104.9903),
+    "colorado springs":  (38.8339, -104.8214),
+    "aurora":            (39.7294, -104.8319),
+    # Connecticut
+    "bridgeport":        (41.1865,  -73.1952),
+    "hartford":          (41.7658,  -72.6851),
+    "new haven":         (41.3083,  -72.9279),
+    # Florida
+    "miami":             (25.7617,  -80.1918),
+    "orlando":           (28.5383,  -81.3792),
+    "tampa":             (27.9506,  -82.4572),
+    "jacksonville":      (30.3322,  -81.6557),
+    "fort lauderdale":   (26.1224,  -80.1373),
+    "st. petersburg":    (27.7676,  -82.6403),
+    "hialeah":           (25.8576,  -80.2781),
+    "boca raton":        (26.3683,  -80.1289),
+    "sarasota":          (27.3364,  -82.5307),
+    "cape coral":        (26.5629,  -81.9495),
+    "fort myers":        (26.6406,  -81.8723),
+    # Georgia
+    "atlanta":           (33.7490,  -84.3880),
+    "savannah":          (32.0809,  -81.0912),
+    "augusta":           (33.4735,  -82.0105),
+    # Hawaii
+    "honolulu":          (21.3069, -157.8583),
+    # Idaho
+    "boise":             (43.6150, -116.2023),
+    # Illinois
+    "chicago":           (41.8781,  -87.6298),
+    "naperville":        (41.7508,  -88.1535),
+    "peoria":            (40.6936,  -89.5890),
+    "rockford":          (42.2711,  -89.0940),
+    # Indiana
+    "indianapolis":      (39.7684,  -86.1581),
+    "fort wayne":        (41.0793,  -85.1394),
+    "evansville":        (37.9716,  -87.5711),
+    # Iowa
+    "des moines":        (41.5868,  -93.6250),
+    # Kansas
+    "wichita":           (37.6872,  -97.3301),
+    "overland park":     (38.9822,  -94.6708),
+    # Kentucky
+    "louisville":        (38.2527,  -85.7585),
+    "lexington":         (38.0406,  -84.5037),
+    # Louisiana
+    "new orleans":       (29.9511,  -90.0715),
+    "baton rouge":       (30.4515,  -91.1871),
+    "shreveport":        (32.5252,  -93.7502),
+    # Maryland
+    "baltimore":         (39.2904,  -76.6122),
+    # Massachusetts
+    "boston":            (42.3601,  -71.0589),
+    "worcester":         (42.2626,  -71.8023),
+    # Michigan
+    "detroit":           (42.3314,  -83.0458),
+    "grand rapids":      (42.9634,  -85.6681),
+    "ann arbor":         (42.2808,  -83.7430),
+    # Minnesota
+    "minneapolis":       (44.9778,  -93.2650),
+    "st. paul":          (44.9537,  -93.0900),
+    # Mississippi
+    "jackson":           (32.2988,  -90.1848),
+    # Missouri
+    "kansas city":       (39.0997,  -94.5786),
+    "st. louis":         (38.6270,  -90.1994),
+    # Montana
+    "billings":          (45.7833, -108.5007),
+    # Nebraska
+    "omaha":             (41.2565,  -95.9345),
+    "lincoln":           (40.8136,  -96.7026),
+    # Nevada
+    "las vegas":         (36.1699, -115.1398),
+    "reno":              (39.5296, -119.8138),
+    "henderson":         (36.0395, -114.9817),
+    # New Hampshire
+    "manchester":        (42.9956,  -71.4548),
+    # New Jersey
+    "newark":            (40.7357,  -74.1724),
+    "jersey city":       (40.7178,  -74.0431),
+    # New Mexico
+    "albuquerque":       (35.0844, -106.6504),
+    "santa fe":          (35.6870, -105.9378),
+    # New York
+    "new york city":     (40.7128,  -74.0060),
+    "new york":          (40.7128,  -74.0060),
+    "buffalo":           (42.8864,  -78.8784),
+    "rochester":         (43.1566,  -77.6088),
+    "albany":            (42.6526,  -73.7562),
+    "yonkers":           (40.9312,  -73.8988),
+    # North Carolina
+    "charlotte":         (35.2271,  -80.8431),
+    "raleigh":           (35.7796,  -78.6382),
+    "greensboro":        (36.0726,  -79.7920),
+    "durham":            (35.9940,  -78.8986),
+    # Ohio
+    "columbus":          (39.9612,  -82.9988),
+    "cleveland":         (41.4993,  -81.6944),
+    "cincinnati":        (39.1031,  -84.5120),
+    "toledo":            (41.6528,  -83.5379),
+    "akron":             (41.0814,  -81.5190),
+    # Oklahoma
+    "oklahoma city":     (35.4676,  -97.5164),
+    "tulsa":             (36.1540,  -95.9928),
+    # Oregon
+    "portland":          (45.5051, -122.6750),
+    "eugene":            (44.0521, -123.0868),
+    # Pennsylvania
+    "philadelphia":      (39.9526,  -75.1652),
+    "pittsburgh":        (40.4406,  -79.9959),
+    "allentown":         (40.6023,  -75.4714),
+    # South Carolina
+    "columbia":          (34.0007,  -81.0348),
+    "charleston":        (32.7765,  -79.9311),
+    "greenville":        (34.8526,  -82.3940),
+    # Tennessee
+    "nashville":         (36.1627,  -86.7816),
+    "memphis":           (35.1495,  -90.0490),
+    "knoxville":         (35.9606,  -83.9207),
+    "chattanooga":       (35.0456,  -85.3097),
+    # Texas
+    "houston":           (29.7604,  -95.3698),
+    "san antonio":       (29.4241,  -98.4936),
+    "dallas":            (32.7767,  -96.7970),
+    "austin":            (30.2672,  -97.7431),
+    "fort worth":        (32.7555,  -97.3308),
+    "el paso":           (31.7619, -106.4850),
+    "arlington":         (32.7357,  -97.1081),
+    "corpus christi":    (27.8006,  -97.3964),
+    "plano":             (33.0198,  -96.6989),
+    "lubbock":           (33.5779, -101.8552),
+    # Utah
+    "salt lake city":    (40.7608, -111.8910),
+    "provo":             (40.2338, -111.6585),
+    # Virginia
+    "virginia beach":    (36.8529,  -75.9780),
+    "norfolk":           (36.8508,  -76.2859),
+    "richmond":          (37.5407,  -77.4360),
+    "chesapeake":        (36.7682,  -76.2875),
+    # Washington
+    "seattle":           (47.6062, -122.3321),
+    "spokane":           (47.6588, -117.4260),
+    "tacoma":            (47.2529, -122.4443),
+    "bellevue":          (47.6101, -122.2015),
+    # Wisconsin
+    "milwaukee":         (43.0389,  -87.9065),
+    "madison":           (43.0731,  -89.4012),
+    "green bay":         (44.5133,  -88.0133),
 }
 
 # ---------------------------------------------------------------------------
-# Synonym map (business type keywords → synonyms)
-# Keys are lowercase Spanish keywords that may appear in user input
+# English business type synonyms
 # ---------------------------------------------------------------------------
 SYNONYM_MAP = {
-    "climatización": ["aire acondicionado", "calefacción", "HVAC", "frío industrial"],
-    "fontanería":    ["plomería", "instalaciones sanitarias", "fontanero"],
-    "electricista":  ["instalaciones eléctricas", "electricidad", "instalador eléctrico"],
-    "carpintería":   ["muebles a medida", "ebanistería", "carpintero"],
-    "pintura":       ["pintores", "pintura y decoración", "pintor"],
-    "reformas":      ["construcción", "obras", "rehabilitación", "reforma integral"],
-    "cerrajería":    ["cerrajero", "seguridad puertas"],
-    "jardinería":    ["jardines", "paisajismo", "jardinero"],
-    "fontanero":     ["plomero", "instalaciones sanitarias"],
-    "mudanzas":      ["empresa de mudanzas", "transporte y mudanzas"],
-    "peluqueria":    ["peluquería", "salón de belleza", "barbería"],
-    "peluquería":    ["salón de belleza", "barbería", "estilista"],
-    "limpieza":      ["empresa de limpieza", "servicio de limpieza", "limpiezas"],
-    "albañilería":   ["albañil", "construcción", "obras"],
-    "soldadura":     ["soldador", "metalurgia", "taller de soldadura"],
-    "cerrajero":     ["cerrajería", "apertura de puertas"],
-    "cristalería":   ["cristalero", "vidriería"],
-    "tapicería":     ["tapicero", "tapizado"],
-    "reparacion":    ["reparaciones", "servicio técnico", "mantenimiento"],
-    "reparación":    ["reparaciones", "servicio técnico", "mantenimiento"],
+    "hvac":              ["heating and cooling", "air conditioning", "furnace repair", "AC repair"],
+    "air conditioning":  ["HVAC", "AC repair", "cooling services", "heat pump repair"],
+    "heating":           ["furnace repair", "HVAC", "boiler repair", "heat pump"],
+    "plumbing":          ["plumber", "plumbing services", "drain cleaning", "pipe repair"],
+    "roofing":           ["roofer", "roof repair", "roofing contractor", "roof replacement"],
+    "electrical":        ["electrician", "electrical contractor", "wiring", "electrical repair"],
+    "landscaping":       ["lawn care", "lawn service", "landscaper", "yard maintenance"],
+    "painting":          ["painter", "painting contractor", "house painting"],
+    "pest control":      ["exterminator", "pest removal", "termite control"],
+    "cleaning":          ["cleaning service", "janitorial", "maid service"],
+    "garage door":       ["garage door repair", "garage door installation"],
+    "gutters":           ["gutter cleaning", "gutter installation", "gutter guard"],
+    "insulation":        ["insulation contractor", "spray foam insulation", "attic insulation"],
+    "flooring":          ["floor installation", "hardwood floors", "tile installation"],
+    "remodeling":        ["home remodeling", "renovation contractor", "home improvement"],
 }
 
 # Directional variants appended to city name
-DIRECTIONAL_VARIANTS = ["norte", "sur"]
+DIRECTIONAL_VARIANTS = ["north", "south"]
 
-# Action prefixes prepended to business type
-ACTION_PREFIXES = ["instalación", "reparación", "servicio de"]
+# Action prefixes for US market
+ACTION_PREFIXES = ["repair", "installation", "emergency"]
 
-# Prefixes to strip when generating the "shortened" query variant
+# Prefixes to strip when generating the shortened query variant
 STRIP_PREFIXES = [
-    "empresas de ", "empresa de ", "negocio de ", "negocios de ",
-    "servicio de ", "servicios de ", "taller de ", "talleres de ",
+    "companies ", "company ", "businesses ", "business ",
+    "services ", "service ", "contractors ", "contractor ",
+    "professional ", "professionals ",
+]
+
+# Job titles used when searching for the business owner/founder
+OWNER_TITLES = [
+    "owner", "founder", "co-owner", "co-founder",
+    "managing director", "president", "CEO", "principal",
 ]
