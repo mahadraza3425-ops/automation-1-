@@ -3,7 +3,7 @@ import os
 # ---------------------------------------------------------------------------
 # SerpAPI
 # ---------------------------------------------------------------------------
-SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "304bdbfb9925e975613e6f9ca94eb54cfe1a0f6ed86361c4f0c12ae8bea35aab")
+SERPAPI_KEY = os.environ.get("SERPAPI_KEY", "f31b29549262119b2644ca11580a5cecc5c1950d604adda6bb87b3f92b00ecf1")
 
 # ---------------------------------------------------------------------------
 # Search behaviour

@@ -86,13 +86,20 @@ def filter_with_email(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
 # Convenience pipeline (Maps results only — before contact enrichment)
 # ---------------------------------------------------------------------------
 
+def filter_no_website(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Keep only records that have no website."""
+    return [r for r in records if not r.get("website", "").strip()]
+
+
 def process(raw_records: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """
-    Deduplicate and enrich raw Maps results.
+    Deduplicate, enrich, and filter raw Maps results to businesses without a website.
     Returns (records, stats). Contact enrichment happens separately via enricher.py.
     """
     stats: dict[str, int] = {"raw": len(raw_records)}
     unique = deduplicate(raw_records)
     stats["after_dedup"] = len(unique)
     result = enrich(unique)
+    result = filter_no_website(result)
+    stats["no_website"] = len(result)
     return result, stats

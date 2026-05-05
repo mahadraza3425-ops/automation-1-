@@ -17,6 +17,7 @@ from flask import (
 )
 
 import config
+import enricher as enricher_mod
 import exporter
 import processor
 import searcher as searcher_mod
@@ -40,6 +41,7 @@ app.secret_key = os.environ.get("SECRET_KEY", "dev-key-change-in-production")
 
 WEB_MAX_PAGES = 2
 WEB_DELAY     = 0.5
+WEB_MAX_ENRICH = min(config.MAX_ENRICH, 10)
 
 GOOGLE_SCOPES = [
     "openid",
@@ -201,7 +203,7 @@ HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>US Business Lead Finder</title>
+  <title>Negocios Sin Página Web</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
     .spinner{border:3px solid #e5e7eb;border-top-color:#3b82f6;border-radius:50%;
@@ -264,8 +266,8 @@ HTML = """<!DOCTYPE html>
   <div class="max-w-5xl mx-auto px-6 py-4 flex items-center gap-3">
     <div class="text-3xl">🔍</div>
     <div class="flex-1">
-      <h1 class="text-xl font-bold text-gray-800">US Business Lead Finder</h1>
-      <p class="text-sm text-gray-500">Find HVAC, plumbing, roofing &amp; other US service company contacts</p>
+      <h1 class="text-xl font-bold text-gray-800">Negocios Sin Página Web</h1>
+      <p class="text-sm text-gray-500">Encuentra empresas sin sitio web para contactar directamente</p>
     </div>
     <!-- Google Drive status (injected by JS) -->
     <div id="googleArea" class="hidden flex items-center gap-2">
@@ -294,18 +296,18 @@ HTML = """<!DOCTYPE html>
 
   <!-- Search card -->
   <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-6 mb-6">
-    <h2 class="text-base font-semibold text-gray-700 mb-1">Search US Businesses</h2>
-    <p class="text-xs text-gray-400 mb-4">Tip: for email &amp; LinkedIn enrichment, use the CLI tool (<code>python finder.py</code>)</p>
+    <h2 class="text-base font-semibold text-gray-700 mb-1">Buscar empresas sin página web</h2>
+    <p class="text-xs text-gray-400 mb-4">Solo se muestran negocios que <strong>no tienen sitio web</strong>. Ejemplo: "empresas de HVAC en Houston".</p>
     <div class="flex flex-col sm:flex-row gap-3">
       <div class="flex-1">
-        <label class="block text-xs font-medium text-gray-500 mb-1">Business Type</label>
-        <input id="tipo" type="text" placeholder="e.g. HVAC, plumbing, roofing, electrical…"
+        <label class="block text-xs font-medium text-gray-500 mb-1">Tipo de negocio</label>
+        <input id="tipo" type="text" placeholder="ej. HVAC, plomería, techado, eléctrico…"
           class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none
                  focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
       </div>
       <div class="flex-1">
-        <label class="block text-xs font-medium text-gray-500 mb-1">US City</label>
-        <input id="ciudad" type="text" placeholder="e.g. Houston, Dallas, Miami…"
+        <label class="block text-xs font-medium text-gray-500 mb-1">Ciudad</label>
+        <input id="ciudad" type="text" placeholder="ej. Houston, Dallas, Miami…"
           class="w-full border border-gray-300 rounded-lg px-4 py-2.5 text-sm focus:outline-none
                  focus:ring-2 focus:ring-blue-500 focus:border-transparent" />
       </div>
@@ -328,7 +330,7 @@ HTML = """<!DOCTYPE html>
     <div class="bg-blue-50 border border-blue-200 rounded-xl px-5 py-4 mb-4 flex flex-wrap gap-4 items-center">
       <div class="text-center">
         <div id="statSinWeb" class="text-2xl font-bold text-blue-700">–</div>
-        <div class="text-xs text-blue-500 font-medium">Leads Found</div>
+        <div class="text-xs text-blue-500 font-medium">Sin Página Web</div>
       </div>
       <div class="text-center">
         <div id="statTotal" class="text-2xl font-bold text-gray-600">–</div>
@@ -373,9 +375,10 @@ HTML = """<!DOCTYPE html>
             <tr class="bg-gray-50 border-b border-gray-200">
               <th class="text-left px-4 py-3 font-semibold text-gray-600">#</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Company</th>
+              <th class="text-left px-4 py-3 font-semibold text-gray-600">Owner</th>
+              <th class="text-left px-4 py-3 font-semibold text-gray-600">Email</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Address</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Phone</th>
-              <th class="text-left px-4 py-3 font-semibold text-gray-600">Website</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Rating</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Category</th>
               <th class="text-left px-4 py-3 font-semibold text-gray-600">Maps</th>
@@ -391,15 +394,15 @@ HTML = """<!DOCTYPE html>
   <div id="sinResultados"
     class="hidden fade-in bg-yellow-50 border border-yellow-200 rounded-xl p-6 text-center">
     <div class="text-4xl mb-2">🤷</div>
-    <p class="text-yellow-800 font-medium">No businesses found for that search.</p>
-    <p class="text-yellow-600 text-sm mt-1">Try a different business type or a larger US city.</p>
+    <p class="text-yellow-800 font-medium">No se encontraron negocios sin página web.</p>
+    <p class="text-yellow-600 text-sm mt-1">Prueba otro tipo de negocio o una ciudad diferente.</p>
   </div>
 
 </main>
 
 <footer class="text-center text-xs text-gray-400 py-6">
   Powered by SerpAPI · Google Maps · Google Drive · Python &nbsp;|&nbsp;
-  For email &amp; LinkedIn enrichment: <code>python finder.py</code>
+  Solo muestra negocios <strong>sin página web</strong> · Enriquecimiento masivo: <code>python finder.py</code>
 </footer>
 
 <script>
@@ -499,16 +502,15 @@ HTML = """<!DOCTYPE html>
       const maps = r.maps_url
         ? `<a href="${r.maps_url}" target="_blank" class="text-blue-600 hover:underline text-xs">View</a>`
         : '–';
-      const web = r.website
-        ? `<a href="${r.website}" target="_blank" class="text-blue-600 hover:underline text-xs truncate max-w-[120px] block">${esc(r.website.replace(/^https?:\/\/(www\.)?/,''))}</a>`
-        : '<span class="text-gray-300 text-xs">none</span>';
+      const owner = [r.first_name, r.last_name].filter(Boolean).join(' ');
       tbody.insertAdjacentHTML('beforeend',
         `<tr class="${i%2===0?'bg-white':'bg-gray-50'} border-b border-gray-100 hover:bg-blue-50 transition-colors">
           <td class="px-4 py-3 text-gray-400 text-xs">${i+1}</td>
           <td class="px-4 py-3 font-medium text-gray-800 max-w-[180px]">${esc(r.title||'')}</td>
+          <td class="px-4 py-3 text-gray-700 text-xs max-w-[140px]">${esc(owner||'-')}</td>
+          <td class="px-4 py-3 text-gray-700 text-xs max-w-[180px]">${esc(r.email||'-')}</td>
           <td class="px-4 py-3 text-gray-500 text-xs max-w-[200px]">${esc(r.address||'–')}</td>
           <td class="px-4 py-3 text-gray-700 whitespace-nowrap text-xs">${esc(r.phone||'–')}</td>
-          <td class="px-4 py-3 text-xs">${web}</td>
           <td class="px-4 py-3 text-gray-600 whitespace-nowrap text-xs">${r.rating?'⭐ '+r.rating:'–'}</td>
           <td class="px-4 py-3 text-gray-500 text-xs max-w-[160px]">${esc(r.type||'–')}</td>
           <td class="px-4 py-3">${maps}</td>
@@ -651,6 +653,10 @@ def buscar():
         all_raw = searcher.run_all_strategies(variants)
         results, stats = processor.process(all_raw)
 
+        if results:
+            enricher = enricher_mod.ContactEnricher(searcher=searcher, delay=WEB_DELAY)
+            results = enricher.enrich_all(results, max_count=min(len(results), WEB_MAX_ENRICH))
+
         safe = []
         for r in results:
             safe.append({
@@ -664,15 +670,19 @@ def buscar():
                 "maps_url":     r.get("maps_url", ""),
                 "found_at":     r.get("found_at", ""),
                 "website":      r.get("website", ""),
-                # Contact fields — empty in web mode; populated by CLI finder.py
-                "first_name":   "",
-                "last_name":    "",
-                "job_title":    "",
-                "email":        "",
-                "linkedin_url": "",
+                # Contact fields returned by web enrichment and included in exports.
+                "first_name":   r.get("first_name", ""),
+                "last_name":    r.get("last_name", ""),
+                "job_title":    r.get("job_title", ""),
+                "email":        r.get("email", ""),
+                "linkedin_url": r.get("linkedin_url", ""),
             })
 
         stats["leads"] = len(safe)
+        stats["contact_enriched"] = sum(
+            1 for r in safe
+            if r.get("first_name") or r.get("last_name") or r.get("email") or r.get("linkedin_url")
+        )
         return jsonify({"results": safe, "stats": stats})
 
     except Exception as exc:
